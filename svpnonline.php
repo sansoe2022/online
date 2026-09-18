@@ -431,14 +431,6 @@ header("Content-Security-Policy: frame-ancestors *;");
                 'http://svpn18june.sksvpn.shop:81/server/online',
                 'http://svpn18june.sksvpn.shop:81/udpserver/online'
             ],
-            '🇹🇭 Free 19': [
-                'http://svpn19june.sksvpn.shop:81/server/online',
-                'http://svpn19june.sksvpn.shop:81/udpserver/online'
-            ],
-            '🇹🇭 Free 20': [
-                'http://svpn20june.sksvpn.shop:81/server/online',
-                'http://svpn20june.sksvpn.shop:81/udpserver/online'
-            ],
             '🇹🇭 Free 21': [
                 'http://svpn21june.sksvpn.shop:81/server/online',
                 'http://svpn21june.sksvpn.shop:81/udpserver/online'
