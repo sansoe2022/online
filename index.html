@@ -1,0 +1,41 @@
+const WORKER_API_URL = 'https://online.workers.dev';
+
+async function simulatePoll() {
+  const icon = document.getElementById('refreshIcon');
+  if (icon) {
+    icon.classList.add('animate-spin');
+    setTimeout(() => icon.classList.remove('animate-spin'), 450);
+  }
+
+  state.prevTabTotals.pnt = sumGroup('pnt');
+  state.prevTabTotals.svpn = sumGroup('svpn');
+
+  try {
+    const res = await fetch(WORKER_API_URL, { cache: 'no-store' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+
+    ['pnt', 'svpn'].forEach(group => {
+      if (!Array.isArray(data[group])) return;
+      data[group].forEach(remote => {
+        const target = state.servers[group].find(s => s.id === remote.id);
+        if (!target) return;
+        target.prevCount = target.count;
+        target.count = Number(remote.online) || 0;
+        target.delta = target.count - target.prevCount;
+        target.status = remote.status || computeStatus(target.count);
+        target.ping = remote.ping ?? 0;
+        target.history.push(target.status === 'offline' ? 0 : target.count);
+        if (target.history.length > 8) target.history.shift();
+      });
+    });
+
+    state.mode = 'imported'; // badge ကို Live / Imported ပြရန်
+    state.cycle += 1;
+    state.lastUpdated = new Date(data.updatedAt || Date.now());
+    pushHistoryPoint();
+    renderAll(true);
+  } catch (err) {
+    showToast('Worker API ချိတ်ဆက်မှု မအောင်မြင်ပါ');
+  }
+}
