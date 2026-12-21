@@ -1,41 +1,1117 @@
-const WORKER_API_URL = 'https://online.workers.dev';
+```html
+<!DOCTYPE html>
+<html lang="my" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SKS VPN Monitor — PNT & SVPN Live Dashboard</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Myanmar:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans Myanmar', 'system-ui', 'sans-serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #070d1a;
+      background-image:
+        radial-gradient(at 0% 0%, rgba(14, 165, 233, 0.12) 0px, transparent 50%),
+        radial-gradient(at 100% 0%, rgba(99, 102, 241, 0.10) 0px, transparent 45%);
+      color: #f1f5f9;
+      min-height: 100vh;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .glass-card {
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+    }
+    .server-card {
+      transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+    .server-card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(56, 189, 248, 0.42);
+      box-shadow: 0 10px 28px -12px rgba(14, 165, 233, 0.25);
+    }
+    .pulse-dot {
+      position: relative;
+      display: inline-flex;
+      height: 8px;
+      width: 8px;
+    }
+    .pulse-dot::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 9999px;
+      background: currentColor;
+      opacity: 0.75;
+      animation: ping 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
+    }
+    .pulse-dot::after {
+      content: '';
+      position: relative;
+      display: inline-flex;
+      border-radius: 9999px;
+      height: 8px;
+      width: 8px;
+      background: currentColor;
+    }
+    @keyframes ping {
+      75%, 100% { transform: scale(2.1); opacity: 0; }
+    }
+    @keyframes countFlash {
+      0% { background-color: rgba(56, 189, 248, 0.18); }
+      100% { background-color: transparent; }
+    }
+    .flash-update { animation: countFlash 0.6s ease-out; }
+    .refresh-bar { transition: width 1s linear; }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #0b1120; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+  </style>
+</head>
+<body class="antialiased selection:bg-sky-500/30 selection:text-sky-200">
 
-async function simulatePoll() {
-  const icon = document.getElementById('refreshIcon');
-  if (icon) {
-    icon.classList.add('animate-spin');
-    setTimeout(() => icon.classList.remove('animate-spin'), 450);
-  }
+  <div class="mx-auto max-w-7xl px-4 py-5 sm:px-6 lg:px-8">
 
-  state.prevTabTotals.pnt = sumGroup('pnt');
-  state.prevTabTotals.svpn = sumGroup('svpn');
+    <!-- Top Header -->
+    <header class="glass-card sticky top-3 z-30 mb-6 rounded-2xl px-4 py-3.5 shadow-xl shadow-black/30 sm:px-6">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <!-- Brand -->
+        <div class="flex items-center gap-3">
+          <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 shadow-lg shadow-sky-500/20">
+            <i data-lucide="activity" class="h-5 w-5 text-white"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h1 class="text-base font-bold tracking-tight text-white sm:text-lg">SKS VPN Monitor</h1>
+              <span id="modeBadge" class="inline-flex items-center gap-1 rounded-full border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-[11px] font-medium text-sky-300">
+                <span class="h-1.5 w-1.5 rounded-full bg-sky-400"></span>
+                Connecting...
+              </span>
+            </div>
+            <p class="text-xs text-slate-400">PNT &amp; SVPN Server Online Count Dashboard</p>
+          </div>
+        </div>
 
-  try {
-    const res = await fetch(WORKER_API_URL, { cache: 'no-store' });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
+        <!-- Global Combined + Controls -->
+        <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+          <div class="hidden items-center gap-2 rounded-xl border border-slate-700/70 bg-slate-900/70 px-3 py-1.5 md:flex">
+            <span class="text-xs text-slate-400">စုစုပေါင်း Online</span>
+            <span id="combinedTotal" class="tabular-nums text-sm font-bold text-emerald-400">0</span>
+          </div>
 
-    ['pnt', 'svpn'].forEach(group => {
-      if (!Array.isArray(data[group])) return;
-      data[group].forEach(remote => {
-        const target = state.servers[group].find(s => s.id === remote.id);
-        if (!target) return;
-        target.prevCount = target.count;
-        target.count = Number(remote.online) || 0;
-        target.delta = target.count - target.prevCount;
-        target.status = remote.status || computeStatus(target.count);
-        target.ping = remote.ping ?? 0;
-        target.history.push(target.status === 'offline' ? 0 : target.count);
-        if (target.history.length > 8) target.history.shift();
-      });
-    });
+          <div class="flex items-center gap-2 rounded-xl border border-slate-700/70 bg-slate-900/70 px-3 py-1.5">
+            <span id="liveDot" class="pulse-dot text-emerald-400"></span>
+            <span class="text-xs font-medium text-slate-300">
+              <span id="countdownText" class="tabular-nums font-bold text-white">60</span>s
+            </span>
+          </div>
 
-    state.mode = 'imported'; // badge ကို Live / Imported ပြရန်
-    state.cycle += 1;
-    state.lastUpdated = new Date(data.updatedAt || Date.now());
-    pushHistoryPoint();
-    renderAll(true);
-  } catch (err) {
-    showToast('Worker API ချိတ်ဆက်မှု မအောင်မြင်ပါ');
-  }
-}
+          <button id="toggleAutoBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl border border-slate-700/70 bg-slate-800/80 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-sky-500/50 hover:bg-slate-800 hover:text-white" title="Auto-refresh ခဏရပ်ရန် / ပြန်ဖွင့်ရန်">
+            <i data-lucide="pause" id="toggleAutoIcon" class="h-3.5 w-3.5"></i>
+            <span id="toggleAutoLabel" class="hidden sm:inline">Pause</span>
+          </button>
+
+          <button id="refreshNowBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-sky-500/15 px-3 py-1.5 text-xs font-semibold text-sky-300 ring-1 ring-inset ring-sky-500/30 transition hover:bg-sky-500/25 hover:text-white" title="ချက်ချင်း Refresh လုပ်ရန်">
+            <i data-lucide="refresh-cw" id="refreshIcon" class="h-3.5 w-3.5"></i>
+            <span class="hidden sm:inline">Refresh</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="mt-3 h-1 w-full overflow-hidden rounded-full bg-slate-800/90">
+        <div id="refreshProgressBar" class="refresh-bar h-full w-full rounded-full bg-gradient-to-r from-sky-500 via-cyan-400 to-emerald-400"></div>
+      </div>
+    </header>
+
+    <!-- Error Banner (shown only if Worker API fails) -->
+    <div id="errorBanner" class="mb-5 hidden flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-200">
+      <div class="flex items-center gap-2">
+        <i data-lucide="alert-triangle" class="h-4 w-4 shrink-0 text-rose-400"></i>
+        <span id="errorBannerText">Worker API ချိတ်ဆက်မှု မအောင်မြင်ပါ</span>
+      </div>
+      <button id="retryNowBtn" type="button" class="rounded-lg bg-rose-500/20 px-2.5 py-1 text-[11px] font-semibold text-rose-200 transition hover:bg-rose-500/30">
+        Retry
+      </button>
+    </div>
+
+    <!-- Primary Tabs: PNT VPN & SVPN -->
+    <div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div role="tablist" aria-label="VPN Server Groups" class="inline-flex rounded-2xl border border-slate-800 bg-slate-900/80 p-1.5">
+        <button id="tab-pnt" role="tab" aria-selected="true" data-tab="pnt" type="button" class="tab-btn flex items-center gap-2.5 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-sky-500/20 transition">
+          <i data-lucide="shield" class="h-4 w-4"></i>
+          <span>PNT VPN</span>
+          <span id="tabPntTotal" class="tabular-nums rounded-lg bg-white/20 px-2 py-0.5 text-xs font-bold">0</span>
+        </button>
+        <button id="tab-svpn" role="tab" aria-selected="false" data-tab="svpn" type="button" class="tab-btn flex items-center gap-2.5 rounded-xl px-5 py-2.5 text-sm font-semibold text-slate-400 transition hover:text-white">
+          <i data-lucide="zap" class="h-4 w-4"></i>
+          <span>SVPN</span>
+          <span id="tabSvpnTotal" class="tabular-nums rounded-lg bg-slate-800 px-2 py-0.5 text-xs font-bold text-slate-300">0</span>
+        </button>
+      </div>
+
+      <!-- View Switcher -->
+      <div class="flex items-center justify-between gap-2 sm:justify-end">
+        <span class="text-xs text-slate-400 md:hidden">
+          Combined: <strong id="combinedTotalMobile" class="tabular-nums text-emerald-400">0</strong>
+        </span>
+        <div class="inline-flex items-center rounded-xl border border-slate-800 bg-slate-900/80 p-1">
+          <button id="viewGridBtn" type="button" class="inline-flex items-center gap-1.5 rounded-lg bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-white transition">
+            <i data-lucide="layout-grid" class="h-3.5 w-3.5"></i>
+            <span>Grid</span>
+          </button>
+          <button id="viewTableBtn" type="button" class="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-400 transition hover:text-white">
+            <i data-lucide="list" class="h-3.5 w-3.5"></i>
+            <span>Table</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- KPI Summary Cards -->
+    <section class="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+      <div class="glass-card rounded-2xl p-4 sm:p-5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium uppercase tracking-wider text-slate-400">Total Online</span>
+          <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-400">
+            <i data-lucide="users" class="h-4 w-4"></i>
+          </div>
+        </div>
+        <div class="mt-2.5 flex items-baseline gap-2">
+          <span id="kpiTotalOnline" class="tabular-nums text-2xl font-extrabold text-white sm:text-3xl">0</span>
+          <span id="kpiTotalDelta" class="tabular-nums text-xs font-semibold text-slate-400">0</span>
+        </div>
+        <p id="kpiTabSubtitle" class="mt-1 text-xs text-slate-400">PNT VPN စုစုပေါင်း</p>
+      </div>
+
+      <div class="glass-card rounded-2xl p-4 sm:p-5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium uppercase tracking-wider text-slate-400">Active Servers</span>
+          <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-500/10 text-sky-400">
+            <i data-lucide="server" class="h-4 w-4"></i>
+          </div>
+        </div>
+        <div class="mt-2.5 flex items-baseline gap-2">
+          <span id="kpiActiveServers" class="tabular-nums text-2xl font-extrabold text-white sm:text-3xl">0 / 0</span>
+        </div>
+        <p class="mt-1 text-xs text-slate-400">Online ဖြစ်နေသော Server</p>
+      </div>
+
+      <div class="glass-card rounded-2xl p-4 sm:p-5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium uppercase tracking-wider text-slate-400">Peak Server</span>
+          <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-500/10 text-indigo-400">
+            <i data-lucide="trending-up" class="h-4 w-4"></i>
+          </div>
+        </div>
+        <div class="mt-2.5 flex items-baseline gap-2">
+          <span id="kpiPeakCount" class="tabular-nums text-2xl font-extrabold text-white sm:text-3xl">0</span>
+          <span id="kpiAvgCount" class="tabular-nums text-xs text-slate-400">avg 0</span>
+        </div>
+        <p id="kpiPeakName" class="mt-1 truncate text-xs font-medium text-indigo-300">-</p>
+      </div>
+
+      <div class="glass-card rounded-2xl p-4 sm:p-5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-medium uppercase tracking-wider text-slate-400">Last Updated</span>
+          <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-cyan-500/10 text-cyan-400">
+            <i data-lucide="clock" class="h-4 w-4"></i>
+          </div>
+        </div>
+        <div class="mt-2.5">
+          <span id="kpiLastUpdated" class="tabular-nums text-xl font-bold text-white sm:text-2xl">--:--:--</span>
+        </div>
+        <p id="kpiRefreshCycle" class="mt-1 text-xs text-slate-400">Cycle #0 · 60s interval</p>
+      </div>
+    </section>
+
+    <!-- Live Trend Chart -->
+    <section class="glass-card mb-6 rounded-2xl p-4 sm:p-5">
+      <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 id="chartTitle" class="text-sm font-semibold text-white">PNT VPN — Online Trend</h2>
+          <p class="text-xs text-slate-400">နောက်ဆုံး Poll အကြိမ်များ၏ စုစုပေါင်း Online ပြောင်းလဲမှု</p>
+        </div>
+        <div class="flex items-center gap-3 text-xs text-slate-400">
+          <span class="inline-flex items-center gap-1.5">
+            <span id="chartLegendDot" class="h-2.5 w-2.5 rounded-full bg-sky-400"></span>
+            Total Online
+          </span>
+        </div>
+      </div>
+      <div class="relative h-52 w-full">
+        <canvas id="trendChart"></canvas>
+      </div>
+    </section>
+
+    <!-- Filter & Search Bar -->
+    <section class="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+      <div class="flex flex-1 flex-wrap items-center gap-2">
+        <div class="relative min-w-[200px] flex-1 sm:max-w-xs">
+          <i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
+          <input id="searchInput" type="text" placeholder="Server နာမည် သို့မဟုတ် link ရှာရန်..." class="w-full rounded-xl border border-slate-700/70 bg-slate-900/80 py-2 pl-9 pr-3 text-xs text-white placeholder-slate-500 outline-none transition focus:border-sky-500 focus:ring-1 focus:ring-sky-500" />
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button data-status="all" type="button" class="status-chip rounded-xl border border-sky-500/40 bg-sky-500/15 px-3 py-1.5 text-xs font-medium text-sky-300 transition">All</button>
+          <button data-status="online" type="button" class="status-chip rounded-xl border border-slate-700/70 bg-slate-900/60 px-3 py-1.5 text-xs font-medium text-slate-400 transition hover:text-white">Online</button>
+          <button data-status="high" type="button" class="status-chip rounded-xl border border-slate-700/70 bg-slate-900/60 px-3 py-1.5 text-xs font-medium text-slate-400 transition hover:text-white">High Load</button>
+          <button data-status="offline" type="button" class="status-chip rounded-xl border border-slate-700/70 bg-slate-900/60 px-3 py-1.5 text-xs font-medium text-slate-400 transition hover:text-white">Offline</button>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <label for="sortSelect" class="text-xs text-slate-400">Sort:</label>
+        <select id="sortSelect" class="rounded-xl border border-slate-700/70 bg-slate-900/80 px-3 py-2 text-xs font-medium text-slate-200 outline-none transition focus:border-sky-500">
+          <option value="order">Default (#1 – #10)</option>
+          <option value="desc">Online အများဆုံးမှ အနည်းဆုံး</option>
+          <option value="asc">Online အနည်းဆုံးမှ အများဆုံး</option>
+          <option value="name">Server Name (A–Z)</option>
+        </select>
+      </div>
+    </section>
+
+    <!-- Grid View -->
+    <section id="serverGrid" class="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3"></section>
+
+    <!-- Table View -->
+    <section id="serverTableWrap" class="glass-card hidden overflow-hidden rounded-2xl">
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[640px] border-collapse text-left">
+          <thead>
+            <tr class="border-b border-slate-800 bg-slate-900/80 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <th class="px-4 py-3">#</th>
+              <th class="px-4 py-3">Server</th>
+              <th class="px-4 py-3">Status</th>
+              <th class="px-4 py-3 text-right">Online Count</th>
+              <th class="px-4 py-3">Load</th>
+              <th class="px-4 py-3 text-right">Ping</th>
+              <th class="px-4 py-3 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="serverTableBody" class="divide-y divide-slate-800/70 text-xs"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Empty State -->
+    <div id="emptyState" class="glass-card hidden rounded-2xl px-6 py-12 text-center">
+      <i data-lucide="search-x" class="mx-auto mb-3 h-8 w-8 text-slate-500"></i>
+      <p class="text-sm font-medium text-slate-300">ရှာဖွေမှုနှင့် ကိုက်ညီသော Server မတွေ့ပါ</p>
+      <p class="mt-1 text-xs text-slate-500">Filter သို့မဟုတ် Search စကားလုံးကို ပြန်လည်ပြင်ဆင်ကြည့်ပါ</p>
+    </div>
+
+    <footer class="mt-8 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/80 pt-4 text-xs text-slate-500">
+      <span>SKS VPN Monitor · PNT &amp; SVPN</span>
+      <span id="footerDataSource">API: Cloudflare Worker (60s Auto-Refresh)</span>
+    </footer>
+  </div>
+
+  <!-- Server Detail Modal -->
+  <div id="detailModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+    <div class="glass-card w-full max-w-md rounded-2xl p-5 shadow-2xl">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <span id="modalGroupBadge" class="inline-flex rounded-md bg-sky-500/15 px-2 py-0.5 text-[11px] font-semibold text-sky-300">PNT VPN</span>
+          <h3 id="modalServerName" class="mt-1 text-lg font-bold text-white">-</h3>
+        </div>
+        <button id="closeDetailModalBtn" type="button" class="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-800 hover:text-white">
+          <i data-lucide="x" class="h-4 w-4"></i>
+        </button>
+      </div>
+
+      <div class="mt-4 rounded-xl border border-slate-800 bg-slate-950/70 p-3">
+        <div class="mb-1 text-[11px] font-medium uppercase tracking-wider text-slate-500">Endpoint URL</div>
+        <div class="flex items-center justify-between gap-2">
+          <code id="modalServerUrl" class="break-all font-mono text-xs text-sky-300"></code>
+          <button id="modalCopyBtn" type="button" class="shrink-0 rounded-lg bg-slate-800 p-1.5 text-slate-300 transition hover:bg-sky-500 hover:text-white" title="Copy URL">
+            <i data-lucide="copy" class="h-3.5 w-3.5"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="mt-4 grid grid-cols-3 gap-2.5">
+        <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-3 text-center">
+          <div class="text-[11px] text-slate-400">Online</div>
+          <div id="modalOnlineCount" class="tabular-nums mt-0.5 text-xl font-bold text-emerald-400">0</div>
+        </div>
+        <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-3 text-center">
+          <div class="text-[11px] text-slate-400">Status</div>
+          <div id="modalStatus" class="mt-1 text-xs font-semibold text-white">-</div>
+        </div>
+        <div class="rounded-xl border border-slate-800 bg-slate-900/60 p-3 text-center">
+          <div class="text-[11px] text-slate-400">Ping</div>
+          <div id="modalPing" class="tabular-nums mt-0.5 text-lg font-bold text-sky-300">--</div>
+        </div>
+      </div>
+
+      <div class="mt-4">
+        <div class="mb-2 text-xs font-medium text-slate-400">Recent Counts</div>
+        <div id="modalHistoryList" class="flex flex-wrap gap-1.5"></div>
+      </div>
+
+      <div class="mt-5 flex justify-end">
+        <button id="modalCloseFooterBtn" type="button" class="rounded-xl bg-slate-800 px-4 py-2 text-xs font-semibold text-white transition hover:bg-slate-700">ပိတ်မည်</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="pointer-events-none fixed bottom-5 right-5 z-50 translate-y-4 opacity-0 transition-all duration-200">
+    <div class="flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900/95 px-4 py-2.5 text-xs font-medium text-white shadow-xl">
+      <i data-lucide="check-circle-2" class="h-4 w-4 text-emerald-400"></i>
+      <span id="toastText">Copied!</span>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // Cloudflare Worker API URL — လိုအပ်ရင် သင့် Worker URL အတိအကျနဲ့ ပြင်ထည့်ပါ
+      const WORKER_API_URL = 'https://online.sansoe5227.workers.dev';
+      const REFRESH_INTERVAL = 60; // seconds
+      const MAX_HISTORY_POINTS = 14;
+      const SERVER_CAPACITY = 250;
+
+      // Worker မပြန်ခင် ယာယီပြထားမည့် initial server စာရင်း
+      const FALLBACK_SERVERS = {
+        pnt: [
+          { id: 'pnt-1', order: 1, name: 'free16june', url: 'http://free16june.sksvpn.shop:81/server/online' },
+          { id: 'pnt-2', order: 2, name: 'free17june', url: 'http://free17june.sksvpn.shop:81/server/online' },
+          { id: 'pnt-3', order: 3, name: 'free3june', url: 'http://free3june.sksvpn.shop:81/server/online' },
+          { id: 'pnt-4', order: 4, name: 'free4june', url: 'http://free4june.sksvpn.shop:81/server/online' },
+          { id: 'pnt-5', order: 5, name: 'free5june', url: 'http://free5june.sksvpn.shop:81/server/online' },
+          { id: 'pnt-6', order: 6, name: 'free6june', url: 'http://free6june.sksvpn.shop:81/server/online' },
+          { id: 'pnt-7', order: 7, name: 'free7june', url: 'http://free7june.sksvpn.shop:81/server/online' },
+          { id: 'pnt-8', order: 8, name: 'free8june', url: 'http://free8june.sksvpn.shop:81/server/online' },
+          { id: 'pnt-9', order: 9, name: 'pnt9', url: 'http://pnt9.sksvpn.shop:81/server/online' },
+          { id: 'pnt-10', order: 10, name: 'pnt10', url: 'http://pnt10.sksvpn.shop:81/server/online' }
+        ],
+        svpn: [
+          { id: 'svpn-1', order: 1, name: 'svpn4june', url: 'http://svpn4june.sksvpn.shop:81/server/online' },
+          { id: 'svpn-2', order: 2, name: 'svpn5june', url: 'http://svpn5june.sksvpn.shop:81/server/online' },
+          { id: 'svpn-3', order: 3, name: 'svpn2june', url: 'http://svpn2june.sksvpn.shop:81/server/online' },
+          { id: 'svpn-4', order: 4, name: 'svpn3june', url: 'http://svpn3june.sksvpn.shop:81/server/online' },
+          { id: 'svpn-5', order: 5, name: 'free10june', url: 'http://free10june.sksvpn.shop:81/server/online' },
+          { id: 'svpn-6', order: 6, name: 'svpn1june', url: 'http://svpn1june.sksvpn.shop:81/server/online' },
+          { id: 'svpn-7', order: 7, name: 'pnt9dec', url: 'http://pnt9dec.sksvpn.shop:81/server/online' },
+          { id: 'svpn-8', order: 8, name: 'pnt10dec', url: 'http://pnt10dec.sksvpn.shop:81/server/online' },
+          { id: 'svpn-9', order: 9, name: 'svpn10dec', url: 'http://svpn10dec.sksvpn.shop:81/server/online' }
+        ]
+      };
+
+      const state = {
+        activeTab: 'pnt',
+        viewMode: 'grid',
+        searchQuery: '',
+        statusFilter: 'all',
+        sortBy: 'order',
+        autoRefresh: true,
+        countdown: REFRESH_INTERVAL,
+        cycle: 0,
+        connection: 'connecting', // 'connecting' | 'live' | 'error'
+        lastError: '',
+        lastUpdated: null,
+        timerId: null,
+        inFlight: false,
+        servers: { pnt: [], svpn: [] },
+        history: { labels: [], pnt: [], svpn: [] },
+        prevTabTotals: { pnt: 0, svpn: 0 },
+        selectedServerId: null
+      };
+
+      let trendChart = null;
+      let toastTimeout = null;
+
+      function formatTime(date) {
+        if (!date) return '--:--:--';
+        return date.toLocaleTimeString('en-GB', { hour12: false });
+      }
+
+      function computeStatus(count) {
+        if (count === null || count === undefined || count < 0) return 'offline';
+        if (count >= 190) return 'high';
+        return 'online';
+      }
+
+      function initServers() {
+        ['pnt', 'svpn'].forEach(group => {
+          state.servers[group] = FALLBACK_SERVERS[group].map(item => ({
+            id: item.id,
+            group,
+            order: item.order,
+            name: item.name,
+            url: item.url,
+            count: 0,
+            prevCount: 0,
+            delta: 0,
+            status: 'offline',
+            ping: null,
+            error: '',
+            history: []
+          }));
+        });
+      }
+
+      function sumGroup(group) {
+        return state.servers[group].reduce(
+          (acc, s) => acc + (s.status === 'offline' ? 0 : (Number(s.count) || 0)),
+          0
+        );
+      }
+
+      async function pollWorker() {
+        if (state.inFlight) return;
+        state.inFlight = true;
+
+        const icon = document.getElementById('refreshIcon');
+        if (icon) {
+          icon.classList.add('animate-spin');
+          setTimeout(() => icon.classList.remove('animate-spin'), 450);
+        }
+
+        state.prevTabTotals.pnt = sumGroup('pnt');
+        state.prevTabTotals.svpn = sumGroup('svpn');
+
+        try {
+          const res = await fetch(WORKER_API_URL, { cache: 'no-store' });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+
+          ['pnt', 'svpn'].forEach(group => {
+            if (!Array.isArray(data[group])) return;
+            const prevById = new Map(state.servers[group].map(s => [s.id, s]));
+
+            state.servers[group] = data[group].map((remote, idx) => {
+              const id = remote.id || `${group}-${idx + 1}`;
+              const prev = prevById.get(id);
+              const count = Math.max(0, Number(remote.online) || 0);
+              const status = remote.status || computeStatus(count);
+              const prevCount = prev ? prev.count : count;
+              const history = prev ? prev.history.slice() : [];
+              history.push(status === 'offline' ? 0 : count);
+              if (history.length > 8) history.shift();
+
+              return {
+                id,
+                group,
+                order: remote.order || idx + 1,
+                name: remote.name || id,
+                url: remote.url || (prev ? prev.url : ''),
+                count,
+                prevCount,
+                delta: prev ? (count - prevCount) : 0,
+                status,
+                ping: remote.ping ?? null,
+                error: remote.error || '',
+                history
+              };
+            });
+          });
+
+          state.connection = 'live';
+          state.lastError = '';
+          state.cycle += 1;
+          state.lastUpdated = new Date(data.updatedAt || Date.now());
+          pushHistoryPoint();
+          renderAll(true);
+        } catch (err) {
+          state.connection = 'error';
+          state.lastError = `Worker API (${WORKER_API_URL}) ချိတ်ဆက်မှု မအောင်မြင်ပါ (${err.message || 'Network error'})`;
+          renderAll(false);
+        } finally {
+          state.inFlight = false;
+        }
+      }
+
+      function pushHistoryPoint() {
+        state.history.labels.push(formatTime(state.lastUpdated));
+        state.history.pnt.push(sumGroup('pnt'));
+        state.history.svpn.push(sumGroup('svpn'));
+
+        if (state.history.labels.length > MAX_HISTORY_POINTS) {
+          state.history.labels.shift();
+          state.history.pnt.shift();
+          state.history.svpn.shift();
+        }
+      }
+
+      function getFilteredServers() {
+        const list = state.servers[state.activeTab].slice();
+        const q = state.searchQuery.trim().toLowerCase();
+
+        const filtered = list.filter(s => {
+          const matchesQuery = !q || s.name.toLowerCase().includes(q) || s.url.toLowerCase().includes(q);
+          const matchesStatus = state.statusFilter === 'all' || s.status === state.statusFilter;
+          return matchesQuery && matchesStatus;
+        });
+
+        filtered.sort((a, b) => {
+          if (state.sortBy === 'desc') return (b.count || 0) - (a.count || 0);
+          if (state.sortBy === 'asc') return (a.count || 0) - (b.count || 0);
+          if (state.sortBy === 'name') return a.name.localeCompare(b.name);
+          return a.order - b.order;
+        });
+
+        return filtered;
+      }
+
+      function getStatusMeta(status) {
+        if (status === 'offline') {
+          return {
+            label: 'Offline',
+            badge: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
+            dot: 'bg-rose-400',
+            bar: 'from-rose-500 to-rose-400'
+          };
+        }
+        if (status === 'high') {
+          return {
+            label: 'High Load',
+            badge: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+            dot: 'bg-amber-400',
+            bar: 'from-amber-500 to-orange-400'
+          };
+        }
+        return {
+          label: 'Online',
+          badge: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+          dot: 'bg-emerald-400',
+          bar: 'from-sky-500 to-emerald-400'
+        };
+      }
+
+      function renderDelta(delta) {
+        if (delta > 0) return `<span class="tabular-nums inline-flex items-center gap-0.5 text-[11px] font-semibold text-emerald-400">+${delta}</span>`;
+        if (delta < 0) return `<span class="tabular-nums inline-flex items-center gap-0.5 text-[11px] font-semibold text-rose-400">${delta}</span>`;
+        return `<span class="tabular-nums text-[11px] font-medium text-slate-500">0</span>`;
+      }
+
+      function escapeHtml(str) {
+        return String(str || '').replace(/[&<>"']/g, m => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[m]));
+      }
+
+      function renderAll(flash) {
+        const pntTotal = sumGroup('pnt');
+        const svpnTotal = sumGroup('svpn');
+        const combined = pntTotal + svpnTotal;
+
+        document.getElementById('combinedTotal').textContent = combined.toLocaleString();
+        document.getElementById('combinedTotalMobile').textContent = combined.toLocaleString();
+        document.getElementById('tabPntTotal').textContent = pntTotal.toLocaleString();
+        document.getElementById('tabSvpnTotal').textContent = svpnTotal.toLocaleString();
+
+        // Tab styling
+        const pntBtn = document.getElementById('tab-pnt');
+        const svpnBtn = document.getElementById('tab-svpn');
+        const pntBadge = document.getElementById('tabPntTotal');
+        const svpnBadge = document.getElementById('tabSvpnTotal');
+
+        if (state.activeTab === 'pnt') {
+          pntBtn.className = 'tab-btn flex items-center gap-2.5 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-sky-500/20 transition';
+          svpnBtn.className = 'tab-btn flex items-center gap-2.5 rounded-xl px-5 py-2.5 text-sm font-semibold text-slate-400 transition hover:text-white';
+          pntBtn.setAttribute('aria-selected', 'true');
+          svpnBtn.setAttribute('aria-selected', 'false');
+          pntBadge.className = 'tabular-nums rounded-lg bg-white/20 px-2 py-0.5 text-xs font-bold';
+          svpnBadge.className = 'tabular-nums rounded-lg bg-slate-800 px-2 py-0.5 text-xs font-bold text-slate-300';
+        } else {
+          svpnBtn.className = 'tab-btn flex items-center gap-2.5 rounded-xl bg-gradient-to-r from-indigo-500 to-violet-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-indigo-500/20 transition';
+          pntBtn.className = 'tab-btn flex items-center gap-2.5 rounded-xl px-5 py-2.5 text-sm font-semibold text-slate-400 transition hover:text-white';
+          svpnBtn.setAttribute('aria-selected', 'true');
+          pntBtn.setAttribute('aria-selected', 'false');
+          svpnBadge.className = 'tabular-nums rounded-lg bg-white/20 px-2 py-0.5 text-xs font-bold';
+          pntBadge.className = 'tabular-nums rounded-lg bg-slate-800 px-2 py-0.5 text-xs font-bold text-slate-300';
+        }
+
+        // KPI
+        const groupList = state.servers[state.activeTab];
+        const activeTotal = state.activeTab === 'pnt' ? pntTotal : svpnTotal;
+        const activeDelta = state.cycle > 1 ? activeTotal - state.prevTabTotals[state.activeTab] : 0;
+        const activeOnlineCount = groupList.filter(s => s.status !== 'offline').length;
+        const avg = activeOnlineCount > 0 ? Math.round(activeTotal / activeOnlineCount) : 0;
+
+        let peak = { name: '-', count: 0 };
+        groupList.forEach(s => {
+          if (s.status !== 'offline' && s.count > peak.count) peak = s;
+        });
+
+        document.getElementById('kpiTotalOnline').textContent = activeTotal.toLocaleString();
+        const kpiDeltaEl = document.getElementById('kpiTotalDelta');
+        kpiDeltaEl.textContent = activeDelta > 0 ? `+${activeDelta}` : `${activeDelta}`;
+        kpiDeltaEl.className = `tabular-nums text-xs font-semibold ${activeDelta > 0 ? 'text-emerald-400' : activeDelta < 0 ? 'text-rose-400' : 'text-slate-400'}`;
+
+        document.getElementById('kpiTabSubtitle').textContent = state.activeTab === 'pnt' ? 'PNT VPN စုစုပေါင်း' : 'SVPN စုစုပေါင်း';
+        document.getElementById('kpiActiveServers').textContent = `${activeOnlineCount} / ${groupList.length}`;
+        document.getElementById('kpiPeakCount').textContent = (peak.count || 0).toLocaleString();
+        document.getElementById('kpiAvgCount').textContent = `avg ${avg}`;
+        document.getElementById('kpiPeakName').textContent = peak.name || '-';
+        document.getElementById('kpiLastUpdated').textContent = formatTime(state.lastUpdated);
+        document.getElementById('kpiRefreshCycle').textContent = `Cycle #${state.cycle} · ${REFRESH_INTERVAL}s interval`;
+
+        // Connection Badge & Error Banner
+        const modeBadge = document.getElementById('modeBadge');
+        const errorBanner = document.getElementById('errorBanner');
+        const errorBannerText = document.getElementById('errorBannerText');
+
+        if (state.connection === 'live') {
+          modeBadge.className = 'inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-300';
+          modeBadge.innerHTML = '<span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span> Live';
+          errorBanner.classList.add('hidden');
+          errorBanner.classList.remove('flex');
+        } else if (state.connection === 'error') {
+          modeBadge.className = 'inline-flex items-center gap-1 rounded-full border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 text-[11px] font-medium text-rose-300';
+          modeBadge.innerHTML = '<span class="h-1.5 w-1.5 rounded-full bg-rose-400"></span> API Error';
+          errorBannerText.textContent = state.lastError || 'Worker API ချိတ်ဆက်မှု မအောင်မြင်ပါ';
+          errorBanner.classList.remove('hidden');
+          errorBanner.classList.add('flex');
+        } else {
+          modeBadge.className = 'inline-flex items-center gap-1 rounded-full border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-[11px] font-medium text-sky-300';
+          modeBadge.innerHTML = '<span class="h-1.5 w-1.5 rounded-full bg-sky-400"></span> Connecting...';
+          errorBanner.classList.add('hidden');
+          errorBanner.classList.remove('flex');
+        }
+
+        renderChart();
+        renderServers(flash);
+
+        if (state.selectedServerId) {
+          updateDetailModal(state.selectedServerId);
+        }
+
+        if (window.lucide) window.lucide.createIcons();
+      }
+
+      function renderChart() {
+        const isPnt = state.activeTab === 'pnt';
+        const color = isPnt ? '#38bdf8' : '#818cf8';
+        const fill = isPnt ? 'rgba(56, 189, 248, 0.14)' : 'rgba(129, 140, 248, 0.15)';
+        const dataSeries = isPnt ? state.history.pnt : state.history.svpn;
+
+        document.getElementById('chartTitle').textContent = isPnt ? 'PNT VPN — Online Trend' : 'SVPN — Online Trend';
+        document.getElementById('chartLegendDot').className = `h-2.5 w-2.5 rounded-full ${isPnt ? 'bg-sky-400' : 'bg-indigo-400'}`;
+
+        const ctx = document.getElementById('trendChart');
+        if (!ctx) return;
+
+        if (!trendChart) {
+          trendChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+              labels: state.history.labels.slice(),
+              datasets: [{
+                label: 'Total Online',
+                data: dataSeries.slice(),
+                borderColor: color,
+                backgroundColor: fill,
+                borderWidth: 2.5,
+                tension: 0.35,
+                fill: true,
+                pointRadius: 3,
+                pointHoverRadius: 5,
+                pointBackgroundColor: color,
+                pointBorderColor: '#0f172a',
+                pointBorderWidth: 1.5
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              animation: { duration: 280 },
+              plugins: {
+                legend: { display: false },
+                tooltip: {
+                  backgroundColor: '#0f172a',
+                  titleColor: '#94a3b8',
+                  bodyColor: '#f8fafc',
+                  borderColor: 'rgba(148,163,184,0.2)',
+                  borderWidth: 1,
+                  padding: 10,
+                  displayColors: false
+                }
+              },
+              scales: {
+                x: {
+                  grid: { color: 'rgba(148, 163, 184, 0.08)' },
+                  ticks: { color: '#64748b', font: { size: 11 }, maxRotation: 0 }
+                },
+                y: {
+                  beginAtZero: true,
+                  grid: { color: 'rgba(148, 163, 184, 0.08)' },
+                  ticks: { color: '#64748b', font: { size: 11 } }
+                }
+              }
+            }
+          });
+        } else {
+          trendChart.data.labels = state.history.labels.slice();
+          trendChart.data.datasets[0].data = dataSeries.slice();
+          trendChart.data.datasets[0].borderColor = color;
+          trendChart.data.datasets[0].backgroundColor = fill;
+          trendChart.data.datasets[0].pointBackgroundColor = color;
+          trendChart.update();
+        }
+      }
+
+      function renderServers(flash) {
+        const list = getFilteredServers();
+        const gridEl = document.getElementById('serverGrid');
+        const tableWrapEl = document.getElementById('serverTableWrap');
+        const tableBodyEl = document.getElementById('serverTableBody');
+        const emptyEl = document.getElementById('emptyState');
+
+        if (list.length === 0) {
+          gridEl.classList.add('hidden');
+          tableWrapEl.classList.add('hidden');
+          emptyEl.classList.remove('hidden');
+          return;
+        }
+
+        emptyEl.classList.add('hidden');
+
+        if (state.viewMode === 'grid') {
+          gridEl.classList.remove('hidden');
+          tableWrapEl.classList.add('hidden');
+          gridEl.innerHTML = list.map(s => {
+            const meta = getStatusMeta(s.status);
+            const pct = s.status === 'offline' ? 0 : Math.min(100, Math.round((s.count / SERVER_CAPACITY) * 100));
+            const pingLabel = (s.status === 'offline' || s.ping === null) ? '--' : `${s.ping} ms`;
+            const safeUrl = escapeHtml(s.url);
+            const safeName = escapeHtml(s.name);
+            return `
+              <article data-server-id="${escapeHtml(s.id)}" class="server-card glass-card cursor-pointer rounded-2xl p-4 ${flash ? 'flash-update' : ''}">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="flex min-w-0 items-center gap-2.5">
+                    <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-800 text-xs font-bold text-slate-300">#${s.order}</span>
+                    <div class="min-w-0">
+                      <h3 class="truncate text-sm font-bold text-white">${safeName}</h3>
+                      <p class="truncate font-mono text-[11px] text-slate-400" title="${safeUrl}">${safeUrl.replace('http://', '')}</p>
+                    </div>
+                  </div>
+                  <span class="inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium ${meta.badge}">
+                    <span class="h-1.5 w-1.5 rounded-full ${meta.dot}"></span>
+                    ${meta.label}
+                  </span>
+                </div>
+
+                <div class="mt-4 flex items-end justify-between">
+                  <div>
+                    <div class="text-[11px] uppercase tracking-wider text-slate-500">Online Users</div>
+                    <div class="flex items-baseline gap-2">
+                      <span class="tabular-nums text-3xl font-extrabold text-white">${s.status === 'offline' ? '0' : s.count.toLocaleString()}</span>
+                      ${renderDelta(s.delta)}
+                    </div>
+                  </div>
+                  <div class="text-right">
+                    <div class="tabular-nums text-xs font-medium text-slate-300">${pingLabel}</div>
+                    <div class="text-[11px] text-slate-500">${s.error ? escapeHtml(s.error) : pct + '% load'}</div>
+                  </div>
+                </div>
+
+                <div class="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                  <div class="h-full rounded-full bg-gradient-to-r ${meta.bar} transition-all duration-300" style="width: ${pct}%"></div>
+                </div>
+
+                <div class="mt-3 flex items-center justify-between border-t border-slate-800/80 pt-2.5">
+                  <span class="text-[11px] text-slate-500">Updated ${formatTime(state.lastUpdated)}</span>
+                  <button type="button" data-copy-url="${safeUrl}" class="copy-url-btn inline-flex items-center gap-1 rounded-lg bg-slate-800/90 px-2 py-1 text-[11px] font-medium text-slate-300 transition hover:bg-sky-500 hover:text-white">
+                    <i data-lucide="copy" class="h-3 w-3"></i>
+                    <span>Copy Link</span>
+                  </button>
+                </div>
+              </article>
+            `;
+          }).join('');
+        } else {
+          gridEl.classList.add('hidden');
+          tableWrapEl.classList.remove('hidden');
+          tableBodyEl.innerHTML = list.map(s => {
+            const meta = getStatusMeta(s.status);
+            const pct = s.status === 'offline' ? 0 : Math.min(100, Math.round((s.count / SERVER_CAPACITY) * 100));
+            const pingLabel = (s.status === 'offline' || s.ping === null) ? '--' : `${s.ping} ms`;
+            const safeUrl = escapeHtml(s.url);
+            const safeName = escapeHtml(s.name);
+            return `
+              <tr data-server-id="${escapeHtml(s.id)}" class="cursor-pointer transition hover:bg-slate-800/50 ${flash ? 'flash-update' : ''}">
+                <td class="px-4 py-3 font-bold text-slate-400">#${s.order}</td>
+                <td class="px-4 py-3">
+                  <div class="font-semibold text-white">${safeName}</div>
+                  <div class="max-w-[260px] truncate font-mono text-[11px] text-slate-400" title="${safeUrl}">${safeUrl}</div>
+                </td>
+                <td class="px-4 py-3">
+                  <span class="inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium ${meta.badge}">
+                    <span class="h-1.5 w-1.5 rounded-full ${meta.dot}"></span>
+                    ${meta.label}
+                  </span>
+                </td>
+                <td class="px-4 py-3 text-right">
+                  <span class="tabular-nums text-sm font-bold text-white">${s.status === 'offline' ? '0' : s.count.toLocaleString()}</span>
+                  <span class="ml-1.5">${renderDelta(s.delta)}</span>
+                </td>
+                <td class="px-4 py-3">
+                  <div class="flex items-center gap-2">
+                    <div class="h-1.5 w-20 overflow-hidden rounded-full bg-slate-800">
+                      <div class="h-full rounded-full bg-gradient-to-r ${meta.bar}" style="width: ${pct}%"></div>
+                    </div>
+                    <span class="tabular-nums text-[11px] text-slate-400">${pct}%</span>
+                  </div>
+                </td>
+                <td class="tabular-nums px-4 py-3 text-right text-slate-300">${pingLabel}</td>
+                <td class="px-4 py-3 text-right">
+                  <button type="button" data-copy-url="${safeUrl}" class="copy-url-btn inline-flex items-center gap-1 rounded-lg bg-slate-800 px-2.5 py-1 text-[11px] font-medium text-slate-200 transition hover:bg-sky-500 hover:text-white">
+                    <i data-lucide="copy" class="h-3 w-3"></i>
+                    <span>Copy</span>
+                  </button>
+                </td>
+              </tr>
+            `;
+          }).join('');
+        }
+      }
+
+      function copyToClipboard(text) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => {
+            showToast('Link ကို Copy ကူးပြီးပါပြီ');
+          }).catch(() => fallbackCopy(text));
+        } else {
+          fallbackCopy(text);
+        }
+      }
+
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('Link ကို Copy ကူးပြီးပါပြီ');
+        } catch (err) {
+          showToast('Copy မရပါ — URL ကို select ပြီးကူးပါ');
+        }
+        document.body.removeChild(ta);
+      }
+
+      function showToast(msg) {
+        const toast = document.getElementById('toast');
+        document.getElementById('toastText').textContent = msg;
+        toast.classList.remove('translate-y-4', 'opacity-0');
+        toast.classList.add('translate-y-0', 'opacity-100');
+        if (toastTimeout) clearTimeout(toastTimeout);
+        toastTimeout = setTimeout(() => {
+          toast.classList.add('translate-y-4', 'opacity-0');
+          toast.classList.remove('translate-y-0', 'opacity-100');
+        }, 2200);
+      }
+
+      function findServerById(id) {
+        return state.servers.pnt.find(s => s.id === id) || state.servers.svpn.find(s => s.id === id) || null;
+      }
+
+      function openDetailModal(id) {
+        state.selectedServerId = id;
+        updateDetailModal(id);
+        const modal = document.getElementById('detailModal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        if (window.lucide) window.lucide.createIcons();
+      }
+
+      function updateDetailModal(id) {
+        const s = findServerById(id);
+        if (!s) return;
+        const meta = getStatusMeta(s.status);
+        document.getElementById('modalGroupBadge').textContent = s.group === 'pnt' ? 'PNT VPN' : 'SVPN';
+        document.getElementById('modalGroupBadge').className = s.group === 'pnt'
+          ? 'inline-flex rounded-md bg-sky-500/15 px-2 py-0.5 text-[11px] font-semibold text-sky-300'
+          : 'inline-flex rounded-md bg-indigo-500/15 px-2 py-0.5 text-[11px] font-semibold text-indigo-300';
+        document.getElementById('modalServerName').textContent = `#${s.order} ${s.name}`;
+        document.getElementById('modalServerUrl').textContent = s.url;
+        document.getElementById('modalOnlineCount').textContent = s.status === 'offline' ? '0' : s.count.toLocaleString();
+        document.getElementById('modalStatus').textContent = meta.label;
+        document.getElementById('modalPing').textContent = (s.status === 'offline' || s.ping === null) ? '--' : `${s.ping} ms`;
+
+        document.getElementById('modalHistoryList').innerHTML = s.history.length
+          ? s.history.map((val, idx) => `
+              <span class="tabular-nums rounded-lg border px-2 py-1 text-xs ${idx === s.history.length - 1 ? 'border-sky-500/40 bg-sky-500/10 font-bold text-sky-300' : 'border-slate-700 bg-slate-900 text-slate-400'}">${val}</span>
+            `).join('')
+          : '<span class="text-xs text-slate-500">Data မရသေးပါ</span>';
+      }
+
+      function closeDetailModal() {
+        state.selectedServerId = null;
+        const modal = document.getElementById('detailModal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+
+      function startTimer() {
+        if (state.timerId) clearInterval(state.timerId);
+        state.timerId = setInterval(() => {
+          if (!state.autoRefresh) return;
+          state.countdown -= 1;
+          if (state.countdown <= 0) {
+            state.countdown = REFRESH_INTERVAL;
+            pollWorker();
+          }
+          updateCountdownUI();
+        }, 1000);
+        updateCountdownUI();
+      }
+
+      function updateCountdownUI() {
+        document.getElementById('countdownText').textContent = state.countdown;
+        const pct = Math.max(0, Math.min(100, (state.countdown / REFRESH_INTERVAL) * 100));
+        document.getElementById('refreshProgressBar').style.width = `${pct}%`;
+
+        const liveDot = document.getElementById('liveDot');
+        const toggleIcon = document.getElementById('toggleAutoIcon');
+        const toggleLabel = document.getElementById('toggleAutoLabel');
+
+        if (state.autoRefresh) {
+          liveDot.className = 'pulse-dot text-emerald-400';
+          toggleIcon.setAttribute('data-lucide', 'pause');
+          toggleLabel.textContent = 'Pause';
+        } else {
+          liveDot.className = 'h-2 w-2 rounded-full bg-slate-500';
+          toggleIcon.setAttribute('data-lucide', 'play');
+          toggleLabel.textContent = 'Resume';
+        }
+        if (window.lucide) window.lucide.createIcons();
+      }
+
+      function bindEvents() {
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.activeTab = btn.getAttribute('data-tab');
+            renderAll(false);
+          });
+        });
+
+        const gridBtn = document.getElementById('viewGridBtn');
+        const tableBtn = document.getElementById('viewTableBtn');
+        gridBtn.addEventListener('click', () => {
+          state.viewMode = 'grid';
+          gridBtn.className = 'inline-flex items-center gap-1.5 rounded-lg bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-white transition';
+          tableBtn.className = 'inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-400 transition hover:text-white';
+          renderServers(false);
+          if (window.lucide) window.lucide.createIcons();
+        });
+        tableBtn.addEventListener('click', () => {
+          state.viewMode = 'table';
+          tableBtn.className = 'inline-flex items-center gap-1.5 rounded-lg bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-white transition';
+          gridBtn.className = 'inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-400 transition hover:text-white';
+          renderServers(false);
+          if (window.lucide) window.lucide.createIcons();
+        });
+
+        document.getElementById('toggleAutoBtn').addEventListener('click', () => {
+          state.autoRefresh = !state.autoRefresh;
+          updateCountdownUI();
+          showToast(state.autoRefresh ? 'Auto-refresh ပြန်ဖွင့်ပြီးပါပြီ' : 'Auto-refresh ခဏရပ်ထားပါသည်');
+        });
+
+        document.getElementById('refreshNowBtn').addEventListener('click', () => {
+          state.countdown = REFRESH_INTERVAL;
+          pollWorker();
+          updateCountdownUI();
+        });
+
+        document.getElementById('retryNowBtn').addEventListener('click', () => {
+          state.countdown = REFRESH_INTERVAL;
+          pollWorker();
+          updateCountdownUI();
+        });
+
+        document.getElementById('searchInput').addEventListener('input', e => {
+          state.searchQuery = e.target.value;
+          renderServers(false);
+          if (window.lucide) window.lucide.createIcons();
+        });
+
+        document.getElementById('sortSelect').addEventListener('change', e => {
+          state.sortBy = e.target.value;
+          renderServers(false);
+          if (window.lucide) window.lucide.createIcons();
+        });
+
+        document.querySelectorAll('.status-chip').forEach(chip => {
+          chip.addEventListener('click', () => {
+            state.statusFilter = chip.getAttribute('data-status');
+            document.querySelectorAll('.status-chip').forEach(c => {
+              const active = c === chip;
+              c.className = active
+                ? 'status-chip rounded-xl border border-sky-500/40 bg-sky-500/15 px-3 py-1.5 text-xs font-medium text-sky-300 transition'
+                : 'status-chip rounded-xl border border-slate-700/70 bg-slate-900/60 px-3 py-1.5 text-xs font-medium text-slate-400 transition hover:text-white';
+            });
+            renderServers(false);
+            if (window.lucide) window.lucide.createIcons();
+          });
+        });
+
+        document.getElementById('serverGrid').addEventListener('click', e => {
+          const copyBtn = e.target.closest('.copy-url-btn');
+          if (copyBtn) {
+            e.stopPropagation();
+            copyToClipboard(copyBtn.getAttribute('data-copy-url'));
+            return;
+          }
+          const card = e.target.closest('[data-server-id]');
+          if (card) openDetailModal(card.getAttribute('data-server-id'));
+        });
+
+        document.getElementById('serverTableBody').addEventListener('click', e => {
+          const copyBtn = e.target.closest('.copy-url-btn');
+          if (copyBtn) {
+            e.stopPropagation();
+            copyToClipboard(copyBtn.getAttribute('data-copy-url'));
+            return;
+          }
+          const row = e.target.closest('[data-server-id]');
+          if (row) openDetailModal(row.getAttribute('data-server-id'));
+        });
+
+        document.getElementById('closeDetailModalBtn').addEventListener('click', closeDetailModal);
+        document.getElementById('modalCloseFooterBtn').addEventListener('click', closeDetailModal);
+        document.getElementById('modalCopyBtn').addEventListener('click', () => {
+          const url = document.getElementById('modalServerUrl').textContent;
+          if (url) copyToClipboard(url);
+        });
+        document.getElementById('detailModal').addEventListener('click', e => {
+          if (e.target.id === 'detailModal') closeDetailModal();
+        });
+      }
+
+      initServers();
+      bindEvents();
+      renderAll(false);
+      pollWorker();
+      startTimer();
+    })();
+  </script>
+</body>
+</html>
+```
